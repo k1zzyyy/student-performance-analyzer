@@ -1,0 +1,46 @@
+# ---- Gradle ----
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+out/
+bin/
+
+# ---- Журналы работы приложения ----
+logs/
+*.log
+*.log.gz
+
+# ---- Результаты анализа (создаются при запуске) ----
+*-результат.xlsx
+otchet*.xlsx
+
+# ---- Среда разработки ----
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+
+# ---- Java ----
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+hs_err_pid*
+replay_pid*
+
+# ---- Операционная система ----
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# ---- Временные файлы ----
+*.tmp
+*.bak
+*.swp
+*~

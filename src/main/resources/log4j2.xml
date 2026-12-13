@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Конфигурация журналирования приложения (библиотека Log4j 2).
+
+  Журнал ведётся одновременно в консоль и в файл logs/student-performance.log.
+  Файл ротируется: при достижении 5 МБ создаётся архив, хранятся не более
+  пяти архивов. В консоль выводятся события уровня INFO и выше, в файл —
+  всё, включая отладочную информацию.
+-->
+<Configuration status="WARN" monitorInterval="30">
+
+    <Properties>
+        <Property name="LOG_DIR">logs</Property>
+        <Property name="LOG_FILE">student-performance.log</Property>
+        <Property name="CONSOLE_PATTERN">%d{HH:mm:ss} %-5level %logger{1} - %msg%n</Property>
+        <Property name="FILE_PATTERN">%d{yyyy-MM-dd HH:mm:ss.SSS} [%t] %-5level %logger{36} - %msg%n</Property>
+    </Properties>
+
+    <Appenders>
+        <Console name="Console" target="SYSTEM_OUT">
+            <PatternLayout pattern="${CONSOLE_PATTERN}" charset="UTF-8"/>
+        </Console>
+
+        <RollingFile name="File"
+                     fileName="${LOG_DIR}/${LOG_FILE}"
+                     filePattern="${LOG_DIR}/${LOG_FILE}.%i.gz">
+            <PatternLayout pattern="${FILE_PATTERN}" charset="UTF-8"/>
+            <Policies>
+                <SizeBasedTriggeringPolicy size="5 MB"/>
+            </Policies>
+            <DefaultRolloverStrategy max="5"/>
+        </RollingFile>
+    </Appenders>
+
+    <Loggers>
+        <Logger name="org.apache.poi" level="warn"/>
+        <Logger name="org.apache.xmlbeans" level="error"/>
+        <Logger name="com.sun.javafx" level="warn"/>
+        <Logger name="ru.spbgut.coursework" level="debug" additivity="false">
+            <AppenderRef ref="Console" level="info"/>
+            <AppenderRef ref="File"/>
+        </Logger>
+
+        <Root level="warn">
+            <AppenderRef ref="Console"/>
+            <AppenderRef ref="File"/>
+        </Root>
+    </Loggers>
+</Configuration>

@@ -1,0 +1,176 @@
+/*
+ * Сборка курсового проекта «Анализ успеваемости студентов в группе
+ * по отчётной ведомости» (вариант № 4).
+ *
+ * Проект собирается сборщиком Gradle. Основные команды:
+ *   gradlew.bat build      — компиляция, проверка JavaDoc, запуск тестов,
+ *                            сборка исполняемого jar-файла;
+ *   gradlew.bat test       — запуск модульных тестов (JUnit 5);
+ *   gradlew.bat javadoc    — генерация документации в формате HTML;
+ *   gradlew.bat demoFiles  — создание демонстрационных ведомостей в папке demo.
+ *
+ * Все текстовые файлы проекта сохраняются в кодировке UTF-8 без BOM.
+ */
+
+plugins {
+    id 'java'
+    id 'application'
+}
+
+group = 'ru.spbgut.coursework'
+version = '1.0.0'
+
+repositories {
+    mavenCentral()
+}
+
+ext {
+    poiVersion = '5.4.1'
+    log4jVersion = '2.24.3'
+    junitVersion = '5.11.4'
+    javafxVersion = '21.0.5'
+    javafxPlatform = 'win'
+}
+
+configurations {
+    /* Зависимости, попадающие внутрь исполняемого jar-файла, кроме JavaFX:
+       JavaFX поставляется в виде jar-файлов с учётом операционной системы. */
+    runtimeWithoutJavaFx {
+        canBeConsumed = false
+        canBeResolved = true
+        extendsFrom configurations.runtimeClasspath
+        exclude group: 'org.openjfx'
+    }
+}
+
+dependencies {
+    implementation "org.apache.poi:poi-ooxml:${poiVersion}"
+
+    implementation "org.apache.logging.log4j:log4j-api:${log4jVersion}"
+    runtimeOnly "org.apache.logging.log4j:log4j-core:${log4jVersion}"
+
+    ['javafx-base', 'javafx-graphics', 'javafx-controls'].each { module ->
+        implementation("org.openjfx:${module}:${javafxVersion}:${javafxPlatform}") {
+            transitive = false
+        }
+    }
+
+    testImplementation "org.junit.jupiter:junit-jupiter:${junitVersion}"
+    testImplementation 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+    options.compilerArgs << '-Xlint:all'
+}
+
+tasks.withType(JavaExec).configureEach {
+    defaultCharacterEncoding = 'UTF-8'
+}
+
+tasks.withType(Javadoc).configureEach {
+    options.encoding = 'UTF-8'
+    options.charSet = 'UTF-8'
+    options.docEncoding = 'UTF-8'
+    options.addBooleanOption('html5', true)
+    options.addStringOption('Xdoclint:all,-missing', '-quiet')
+    options.locale = 'ru_RU'
+}
+
+/*
+ * Проверка полноты документации: у каждого открытого и защищённого метода,
+ * а также у каждого класса должен быть комментарий JavaDoc.
+ */
+tasks.register('verifyDocumentation') {
+    group = 'verification'
+    description = 'Проверяет наличие JavaDoc у всех открытых и защищённых методов.'
+
+    def sources = fileTree('src/main/java') { include '**/*.java' }
+
+    doLast {
+        def typePattern = ~/\b(class|interface|enum|record)\s+[A-Za-z_$][\w$]*/
+        List<String> problems = []
+        sources.each { File source ->
+            List<String> lines = source.readLines('UTF-8')
+            for (int index = 0; index < lines.size(); index++) {
+                String line = lines[index].trim()
+                if (!line.startsWith('public ') && !line.startsWith('protected ')) {
+                    continue
+                }
+                if (typePattern.matcher(line).find() || !line.contains('(')) {
+                    continue
+                }
+                int start = index
+                while (start > 0 && lines[start - 1].trim().startsWith('@')) {
+                    start--
+                }
+                boolean documented = start > 0 && lines[start - 1].contains('*/')
+                if (!documented) {
+                    problems << source.name + ':' + (index + 1) + ' - ' + line
+                }
+            }
+        }
+        if (!problems.isEmpty()) {
+            problems.each { println 'JavaDoc отсутствует: ' + it }
+            throw new GradleException('Найдены методы без JavaDoc: ' + problems.size())
+        }
+        println 'JavaDoc присутствует у всех открытых и защищённых методов.'
+    }
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    dependsOn tasks.named('verifyDocumentation')
+    testLogging {
+        events 'failed'
+        exceptionFormat = 'full'
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('verifyDocumentation')
+}
+
+/*
+ * Исполняемый jar-файл: точка входа — ru.spbgut.coursework.App.
+ *
+ * В архив включаются все зависимости запуска, в том числе JavaFX для Windows,
+ * поэтому графический интерфейс запускается одной командой:
+ *   java -jar student-performance-analyzer-1.0.0.jar
+ * Консольный режим от наличия графической среды не зависит.
+ */
+tasks.jar {
+    manifest {
+        attributes(
+                'Main-Class': 'ru.spbgut.coursework.App',
+                'Implementation-Title': 'Анализ успеваемости студентов по отчётной ведомости',
+                'Implementation-Version': project.version
+        )
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from {
+        configurations.runtimeClasspath.collect { dependency ->
+            dependency.isDirectory() ? dependency : zipTree(dependency)
+        }
+    }
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA',
+            'META-INF/versions/9/module-info.class', 'module-info.class'
+    zip64 = true
+}
+
+/*
+ * Создание демонстрационных отчётных ведомостей в папке demo.
+ */
+tasks.register('demoFiles', JavaExec) {
+    group = 'distribution'
+    description = 'Создаёт демонстрационные ведомости в папке demo.'
+    dependsOn tasks.classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'ru.spbgut.coursework.App'
+    args '--demo'
+}
+
+application {
+    mainClass = 'ru.spbgut.coursework.App'
+}
