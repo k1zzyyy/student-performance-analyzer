@@ -146,7 +146,3 @@ src/main/java/ru/spbgut/coursework/
 
 Документация в формате HTML генерируется командой `./gradlew javadoc`
 и размещается в `build/docs/javadoc/index.html`.
-
-## Автор
-
-Курсовая работа по дисциплине «Разработка защищённых сетевых приложений».
